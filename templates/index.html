@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monthly Budget Planner</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar">
+  <div><span class="logo">₹</span><div><h1>Monthly Budget Planner</h1><p>Take control of your money, one month at a time.</p></div></div>
+  <form method="get" class="month-picker"><label for="month">Select month</label><input id="month" type="month" name="month" value="{{ month }}"><button>View</button></form>
+</header>
+<main class="container">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}{% endif %}
+  {% endwith %}
+  <section class="stats">
+    <article class="stat"><span>Total income</span><strong class="green">₹{{ "%.2f"|format(income) }}</strong><small>Money received this month</small></article>
+    <article class="stat"><span>Total expenses</span><strong class="red">₹{{ "%.2f"|format(expense) }}</strong><small>Money spent this month</small></article>
+    <article class="stat"><span>Available balance</span><strong>₹{{ "%.2f"|format(balance) }}</strong><small>Income minus expenses</small></article>
+    <article class="stat"><span>Monthly budget</span><strong class="purple">₹{{ "%.2f"|format(budget) }}</strong><small>Planned spending limit</small></article>
+  </section>
+  <section class="two-col">
+    <article class="panel">
+      <div class="panel-heading"><div><h2>Set monthly budget</h2><p>Choose your spending limit for {{ month }}.</p></div></div>
+      <form action="{{ url_for('set_budget') }}" method="post" class="inline-form">
+        <input type="hidden" name="month" value="{{ month }}">
+        <label class="sr-only" for="budget">Budget amount</label><input id="budget" type="number" name="amount" min="0" step="0.01" placeholder="Enter amount" value="{{ budget }}" required>
+        <button type="submit">Save budget</button>
+      </form>
+      {% set remaining = budget - expense %}
+      {% set percent = (expense / budget * 100) if budget > 0 else 0 %}
+      <div class="progress-label"><span>Budget used</span><b>{{ "%.1f"|format(percent) }}%</b></div>
+      <div class="progress"><div style="width: {{ [percent,100]|min }}%" class="{% if percent > 100 %}over{% endif %}"></div></div>
+      <p class="muted">{% if budget > 0 and remaining >= 0 %}₹{{ "%.2f"|format(remaining) }} left in your budget{% elif budget > 0 %}You are ₹{{ "%.2f"|format(-remaining) }} over budget{% else %}Set a budget to track your spending progress.{% endif %}</p>
+    </article>
+    <article class="panel">
+      <div class="panel-heading"><div><h2>Add transaction</h2><p>Record income or an expense.</p></div></div>
+      <form action="{{ url_for('add_transaction') }}" method="post" class="transaction-form">
+        <label>Title<input name="title" placeholder="e.g. Grocery shopping" maxlength="80" required></label>
+        <div class="form-row">
+          <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" placeholder="0.00" required></label>
+          <label>Type<select name="kind"><option>Expense</option><option>Income</option></select></label>
+        </div>
+        <div class="form-row">
+          <label>Category<select name="category" required><option value="">Choose category</option><option>Food</option><option>Transport</option><option>Shopping</option><option>Bills</option><option>Education</option><option>Health</option><option>Salary</option><option>Business</option><option>Other</option></select></label>
+          <label>Date<input type="date" name="txn_date" value="{{ month }}-01" required></label>
+        </div>
+        <button type="submit" class="full">Add transaction</button>
+      </form>
+    </article>
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Transactions</h2><p>Your income and expenses for {{ month }}.</p></div><span class="count">{{ rows|length }} records</span></div>
+    {% if rows %}
+    <div class="table-wrap"><table><thead><tr><th>Title</th><th>Category</th><th>Date</th><th>Type</th><th>Amount</th><th></th></tr></thead><tbody>
+    {% for row in rows %}<tr><td class="item-title">{{ row.title }}</td><td>{{ row.category }}</td><td>{{ row.txn_date }}</td><td><span class="pill {{ row.kind|lower }}">{{ row.kind }}</span></td><td class="{{ 'green' if row.kind == 'Income' else 'red' }}"> {{ '+' if row.kind == 'Income' else '-' }}₹{{ "%.2f"|format(row.amount) }}</td><td><form method="post" action="{{ url_for('delete_transaction', transaction_id=row.id) }}" onsubmit="return confirm('Delete this transaction?')"><input type="hidden" name="month" value="{{ month }}"><button class="delete" aria-label="Delete transaction">Delete</button></form></td></tr>{% endfor %}
+    </tbody></table></div>
+    {% else %}<div class="empty"><div>📊</div><b>No transactions yet</b><p>Add your first income or expense to see it here.</p></div>{% endif %}
+  </section>
+  <section class="panel">
+    <div class="panel-heading"><div><h2>Expense breakdown</h2><p>Spending grouped by category.</p></div></div>
+    {% if categories %}<div class="category-list">{% for item in categories %}<div class="category-line"><span>{{ item.category }}</span><strong>₹{{ "%.2f"|format(item.total) }}</strong><div class="mini-track"><i style="width: {{ (item.total / expense * 100) if expense else 0 }}%"></i></div></div>{% endfor %}</div>{% else %}<p class="muted">Your category breakdown will appear after you add expenses.</p>{% endif %}
+  </section>
+  <footer>Monthly Budget Planner <span>·</span> Plan smart. Spend wisely.</footer>
+</main>
+</body></html>
