@@ -90,6 +90,8 @@ def api_summary():
         expense = con.execute("SELECT COALESCE(SUM(amount),0) FROM transactions WHERE kind='Expense' AND substr(txn_date,1,7)=?",(month,)).fetchone()[0]
     return jsonify(month=month, income=income, expense=expense, balance=income-expense)
 
+# Initialize database when the application starts
+init_db()
+
 if __name__ == "__main__":
-    init_db()
-    app.run(debug=True)
+    app.run(debug=False)
